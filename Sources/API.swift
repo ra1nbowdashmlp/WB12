@@ -1,6 +1,4 @@
 import UIKit
-import SDWebImage
-import SDWebImageWebPCoder
 
 enum APIError: Error {
     case http(Int)
@@ -248,7 +246,7 @@ final class Basket {
     }
 }
 
-// MARK: - Загрузка и декодирование картинок (WebP работает и на iOS 12)
+// MARK: - Загрузка картинок (стандартный UIImage + кэш в памяти)
 
 final class ImageLoader {
     static let shared = ImageLoader()
@@ -279,9 +277,6 @@ final class ImageLoader {
     }
 
     static func decode(_ data: Data) -> UIImage? {
-        if data.count > 12 && data.subdata(in: 8..<12) == Data("WEBP".utf8) {
-            return SDImageWebPCoder.shared.decodedImage(with: data, options: nil)
-        }
         return UIImage(data: data)
     }
 }
