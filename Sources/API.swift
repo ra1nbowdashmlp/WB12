@@ -39,15 +39,26 @@ final class WBAPI {
     private let versions = ["v18", "v13", "v9", "v5", "v4"]
     private let versionKey = "wb.searchVersion"
 
+    private struct SearchProfile {
+        let appType: String
+        let dest: String
+        let spp: String
+    }
+
+    private let profiles: [SearchProfile] = [
+        SearchProfile(appType: "1", dest: "-1257786", spp: "30"),
+        SearchProfile(appType: "1", dest: "-1257786", spp: "0"),
+        SearchProfile(appType: "1", dest: "-2133462", spp: "30")
+    ]
+
     private init() {
         let cfg = URLSessionConfiguration.default
         cfg.timeoutIntervalForRequest = 15
+        cfg.httpShouldUsePipelining = true
         cfg.httpAdditionalHeaders = [
-            "User-Agent": "Mozilla/5.0 (iPhone; CPU iPhone OS 12_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/12.1.2 Mobile/15E148 Safari/604.1",
-            "Accept": "*/*",
-            "Accept-Language": "ru-RU,ru;q=0.9",
-            "Origin": "https://www.wildberries.ru",
-            "Referer": "https://www.wildberries.ru/"
+            "User-Agent": "Mozilla/5.0 (iPhone; CPU iPhone OS 16_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148",
+            "Accept": "application/json, text/plain, */*",
+            "Accept-Language": "ru-RU,ru;q=0.9,en-US;q=0.8,en;q=0.7"
         ]
         session = URLSession(configuration: cfg)
     }
@@ -73,12 +84,12 @@ final class WBAPI {
 
     private static func products(from obj: Any) -> [[String: Any]]? {
         guard let d = obj as? [String: Any] else { return nil }
-        if let p = d["products"] as? [[String: Any]] { return p }
-        if let data = d["data"] as? [String: Any], let p = data["products"] as? [[String: Any]] { return p }
+        if let p = d["products"] as? [[String: Any]], !p.isEmpty { return p }
+        if let data = d["data"] as? [String: Any], let p = data["products"] as? [[String: Any]], !p.isEmpty { return p }
         return nil
     }
 
-    /// Поиск. Пробуем несколько версий адреса — WB их периодически меняет.
+    /// Поиск. Перебираем версии эндпоинта и профили параметров.
     func search(query: String, page: Int, sort: SortMode,
                 completion: @escaping (Result<[Product], APIError>) -> Void) {
         var list = versions
@@ -86,48 +97,57 @@ final class WBAPI {
             list.remove(at: i)
             list.insert(w, at: 0)
         }
-        attempt(list, 0, query, page, sort, nil, completion)
+        attempt(list, 0, 0, query, page, sort, nil, completion)
     }
 
-    private func attempt(_ list: [String], _ i: Int, _ query: String, _ page: Int, _ sort: SortMode,
+    private func attempt(_ list: [String], _ vIdx: Int, _ pIdx: Int,
+                         _ query: String, _ page: Int, _ sort: SortMode,
                          _ lastError: APIError?,
                          _ completion: @escaping (Result<[Product], APIError>) -> Void) {
-        guard i < list.count else {
+        guard vIdx < list.count else {
             DispatchQueue.main.async { completion(.failure(lastError ?? .badResponse)) }
             return
         }
-        var comps = URLComponents(string: "https://search.wb.ru/exactmatch/ru/common/\(list[i])/search")!
+
+        let nextProfile = pIdx + 1
+        let nextV = nextProfile >= profiles.count ? vIdx + 1 : vIdx
+        let nextP = nextProfile >= profiles.count ? 0 : nextProfile
+
+        let profile = profiles[pIdx]
+        var comps = URLComponents(string: "https://search.wb.ru/exactmatch/ru/common/\(list[vIdx])/search")!
         comps.queryItems = [
-            URLQueryItem(name: "appType", value: "1"),
+            URLQueryItem(name: "ab_testing", value: "false"),
+            URLQueryItem(name: "appType", value: profile.appType),
             URLQueryItem(name: "curr", value: "rub"),
-            URLQueryItem(name: "dest", value: "-1257786"),
+            URLQueryItem(name: "dest", value: profile.dest),
             URLQueryItem(name: "lang", value: "ru"),
             URLQueryItem(name: "page", value: "\(page)"),
             URLQueryItem(name: "query", value: query),
             URLQueryItem(name: "resultset", value: "catalog"),
             URLQueryItem(name: "sort", value: sort.rawValue),
-            URLQueryItem(name: "spp", value: "30"),
+            URLQueryItem(name: "spp", value: profile.spp),
             URLQueryItem(name: "suppressSpellcheck", value: "false")
         ]
         guard let url = comps.url else {
-            DispatchQueue.main.async { completion(.failure(.badResponse)) }
+            attempt(list, nextV, nextP, query, page, sort, lastError ?? .badResponse, completion)
             return
         }
+
         getJSON(url) { result in
             switch result {
             case .success(let obj):
                 if let items = WBAPI.products(from: obj) {
-                    UserDefaults.standard.set(list[i], forKey: self.versionKey)
+                    UserDefaults.standard.set(list[vIdx], forKey: self.versionKey)
                     let products = items.compactMap { Product(json: $0) }
                     DispatchQueue.main.async { completion(.success(products)) }
                 } else {
-                    self.attempt(list, i + 1, query, page, sort, .badResponse, completion)
+                    self.attempt(list, nextV, nextP, query, page, sort, .badResponse, completion)
                 }
             case .failure(let err):
-                if err.blocked {
+                if case .http(429) = err {
                     DispatchQueue.main.async { completion(.failure(err)) }
                 } else {
-                    self.attempt(list, i + 1, query, page, sort, err, completion)
+                    self.attempt(list, nextV, nextP, query, page, sort, err, completion)
                 }
             }
         }
@@ -181,8 +201,9 @@ final class Basket {
         cfg.requestCachePolicy = .returnCacheDataElseLoad
         cfg.httpMaximumConnectionsPerHost = 6
         cfg.httpAdditionalHeaders = [
-            "User-Agent": "Mozilla/5.0 (iPhone; CPU iPhone OS 12_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/12.1.2 Mobile/15E148 Safari/604.1",
-            "Referer": "https://www.wildberries.ru/"
+            "User-Agent": "Mozilla/5.0 (iPhone; CPU iPhone OS 16_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148",
+            "Accept": "image/webp,image/png,image/*,*/*;q=0.8",
+            "Accept-Language": "ru-RU,ru;q=0.9"
         ]
         session = URLSession(configuration: cfg)
     }
