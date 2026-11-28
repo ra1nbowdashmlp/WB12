@@ -277,7 +277,7 @@ final class ImageLoader {
     }
 
     static func decode(_ data: Data) -> UIImage? {
-        return UIImage(data: data)
+        UIImage(data: data)
     }
 }
 
@@ -288,7 +288,7 @@ final class RemoteImageView: UIImageView {
     private var token: CancelToken?
     private var currentKey = ""
 
-    override init(frame: CGRect) {
+    override init(frame: CGRect = .zero) {
         super.init(frame: frame)
         contentMode = .scaleAspectFill
         clipsToBounds = true
