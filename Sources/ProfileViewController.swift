@@ -158,7 +158,7 @@ final class ProfileViewController: UIViewController {
         }
         let logout = ListRowControl(title: "Выйти из аккаунта", subtitle: "Удалить вход, cookies и данные сайта", destructive: true)
         logout.onTap = { [weak self] in self?.confirmLogout() }
-        let about = ListRowControl(title: "О приложении", subtitle: "Версия и информация")
+        let about = ListRowControl(title: "О приложении", subtitle: "Версия 1.1 · developer by @ra1n_developer")
         about.onTap = { [weak self] in self?.showAbout() }
         [clearSearch, logout, about].forEach { stack.addArrangedSubview($0) }
     }
@@ -217,9 +217,9 @@ final class ProfileViewController: UIViewController {
     }
 
     private func showAbout() {
-        let v = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "1.0"
+        let v = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "1.1"
         let a = UIAlertController(title: "WB Client",
-                                  message: "Версия \(v)\n\nНеофициальный клиент. Каталог берётся из открытых данных Wildberries, покупка и вход выполняются на сайте внутри приложения.",
+                                  message: "Версия \(v)\ndeveloper by @ra1n_developer\n\nНеофициальный клиент. Каталог берётся из открытых данных Wildberries, покупка и вход выполняются на сайте внутри приложения.",
                                   preferredStyle: .alert)
         a.addAction(UIAlertAction(title: "OK", style: .default))
         present(a, animated: true)
