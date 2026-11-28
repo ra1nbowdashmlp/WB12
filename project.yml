@@ -6,14 +6,18 @@ options:
 packages:
   SDWebImageWebPCoder:
     url: https://github.com/SDWebImage/SDWebImageWebPCoder
-    from: 0.14.0
+    from: "0.15.0"
 targets:
   WBClient:
     type: application
     platform: iOS
-    sources: [Sources]
+    sources:
+      - path: Sources
+        excludes:
+          - "**/Info.plist"
     dependencies:
       - package: SDWebImageWebPCoder
+        product: SDWebImageWebPCoder
     info:
       path: Sources/Info.plist
       properties:
@@ -21,7 +25,8 @@ targets:
         CFBundleName: WB Client
         UILaunchStoryboardName: LaunchScreen
         UIUserInterfaceStyle: Light
-        UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
+        UISupportedInterfaceOrientations:
+          - UIInterfaceOrientationPortrait
         NSAppTransportSecurity:
           NSAllowsArbitraryLoads: true
           NSAllowsArbitraryLoadsInWebContent: true
