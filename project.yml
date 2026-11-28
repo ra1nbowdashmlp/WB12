@@ -3,10 +3,6 @@ options:
   bundleIdPrefix: com.example
   deploymentTarget:
     iOS: "12.0"
-packages:
-  SDWebImageWebPCoder:
-    url: https://github.com/SDWebImage/SDWebImageWebPCoder
-    from: "0.15.0"
 targets:
   WBClient:
     type: application
@@ -15,9 +11,7 @@ targets:
       - path: Sources
         excludes:
           - "**/Info.plist"
-    dependencies:
-      - package: SDWebImageWebPCoder
-        product: SDWebImageWebPCoder
+    dependencies: []
     info:
       path: Sources/Info.plist
       properties:
