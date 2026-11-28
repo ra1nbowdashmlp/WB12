@@ -8,7 +8,7 @@ final class ProductCell: UICollectionViewCell {
     static func height(forWidth w: CGFloat) -> CGFloat { return (w * 4 / 3).rounded() + 100 }
 
     private(set) var product: Product?
-    private let imageView = RemoteImageView()
+    private let imageView: RemoteImageView = RemoteImageView(frame: .zero)
     private let heartButton = UIButton(type: .custom)
     private let badge = UIView()
     private let badgeLabel = UILabel()
@@ -23,7 +23,9 @@ final class ProductCell: UICollectionViewCell {
         super.init(frame: frame)
         contentView.addSurface(radius: 16)
         imageView.layer.cornerRadius = 16
-        if #available(iOS 11.0, *) { imageView.layer.maskedCorners = [.layerMinXMinYCorner, .layerMaxXMinYCorner] }
+        if #available(iOS 11.0, *) {
+            imageView.layer.maskedCorners = CACornerMask([.layerMinXMinYCorner, .layerMaxXMinYCorner])
+        }
         contentView.addSubview(imageView)
 
         heartButton.backgroundColor = UIColor.white.withAlphaComponent(0.92)
